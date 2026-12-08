@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ruleta Sorpresa — Turnos de 21 Días</title>
+  <style>
+    :root {
+      --bg: #fdf6e7;
+      --card: #ffffff;
+      --ink: #1e293b;
+      --accent: #f59e0b;
+      --accent-dark: #d97706;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #fffbeb 0%, var(--bg) 100%);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 14px 40px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.6rem, 4vw, 2.3rem);
+      text-align: center;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0 0 22px;
+      text-align: center;
+      color: #475569;
+      font-size: 1rem;
+    }
+
+    .wheel-stage {
+      position: relative;
+      width: min(360px, 86vw);
+      height: min(360px, 86vw);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .pointer {
+      position: absolute;
+      top: -14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: 0;
+      height: 0;
+      border-left: 18px solid transparent;
+      border-right: 18px solid transparent;
+      border-top: 34px solid #ef4444;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.25));
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16), 0 0 0 8px #ffffff, 0 0 0 12px #fbbf24;
+      transition: transform 4.2s cubic-bezier(0.14, 0.85, 0.22, 1);
+    }
+
+    .center-btn {
+      position: absolute;
+      z-index: 15;
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      border: 5px solid #ffffff;
+      background: linear-gradient(145deg, #fbbf24, #ea580c);
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 0.92rem;
+      line-height: 1.15;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(234, 88, 12, 0.4);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .center-btn:hover:not(:disabled) {
+      transform: scale(1.06);
+      filter: brightness(1.05);
+    }
+
+    .center-btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    .spin-action {
+      background: #1e293b;
+      color: #ffffff;
+      border: none;
+      border-radius: 999px;
+      padding: 13px 28px;
+      font-size: 1.02rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(30, 41, 59, 0.22);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .spin-action:hover:not(:disabled) {
+      background: #0f172a;
+      transform: translateY(-1px);
+    }
+
+    .spin-action:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .surprise-wrapper {
+      width: min(460px, 94vw);
+      margin-top: 24px;
+      perspective: 1000px;
+    }
+
+    .surprise-card {
+      background: var(--card);
+      border-radius: 22px;
+      padding: 24px;
+      box-shadow: 0 14px 34px rgba(15, 23, 42, 0.12);
+      border: 2px solid #fde68a;
+      text-align: center;
+      transform-origin: top center;
+      opacity: 0;
+      transform: rotateX(-35deg) scale(0.92);
+      transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .surprise-card.open {
+      opacity: 1;
+      transform: rotateX(0deg) scale(1);
+    }
+
+    .badge {
+      display: inline-block;
+      background: #fef3c7;
+      color: #b45309;
+      font-weight: 800;
+      font-size: 0.82rem;
+      padding: 5px 12px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+    }
+
+    .turno-title {
+      margin: 0 0 4px;
+      font-size: 1.55rem;
+      font-weight: 900;
+    }
+
+    .turno-dates {
+      margin: 0 0 16px;
+      color: #475569;
+      font-weight: 600;
+    }
+
+    .members-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: left;
+    }
+
+    .members-list li {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .members-list li.free {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #047857;
+    }
+
+    .status-pill {
+      font-size: 0.8rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .thanks-box {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px dashed #cbd5e1;
+      font-weight: 700;
+      color: #b45309;
+      font-size: 1.02rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>☀️ TURNOS DE 21 DÍAS</h1>
+  <p class="subtitle">¡Pulsa para girar la ruleta y abrir tu sorpresa!</p>
+
+  <div class="wheel-stage">
+    <div class="pointer" aria-hidden="true"></div>
+    <canvas id="wheel" width="600" height="600"></canvas>
+    <button id="centerSpinBtn" class="center-btn" type="button">¡GIRAR Y<br>ABRIR!</button>
+  </div>
+
+  <button id="spinBtn" class="spin-action" type="button">🎁 Descubrir turno sorpresa</button>
+
+  <div class="surprise-wrapper">
+    <div id="surpriseCard" class="surprise-card" aria-live="polite">
+      <div class="badge" id="surpriseBadge">¡Sorpresa abierta!</div>
+      <h2 class="turno-title" id="turnoTitle"></h2>
+      <p class="turno-dates" id="turnoDates"></p>
+      <ul class="members-list" id="membersList"></ul>
+      <div id="statusNote"></div>
+      <div class="thanks-box">🙏 ¡Gracias de vuestro turno!</div>
+    </div>
+  </div>
+
+  <script>
+    const turnos = [
+      {
+        name: "Turno 1",
+        dates: "Del 25 de Enero al 14 de Febrero",
+        color: "#fde68a",
+        members: ["Miguel Carrasco", "Alicia Trujillo", null],
+        full: false
+      },
+      {
+        name: "Turno 2",
+        dates: "Del 01 de Marzo al 21 de Marzo",
+        color: "#99f6e4",
+        members: ["Charo Frois", null, null],
+        full: false
+      },
+      {
+        name: "Turno 3",
+        dates: "Del 29 de Marzo al 18 de Abril",
+        color: "#fed7aa",
+        members: ["Antonio Durán", "Francisco Cañas", "Tere"],
+        full: true
+      },
+      {
+        name: "Turno 4",
+        dates: "Del 10 de Mayo al 30 de Mayo",
+        color: "#fecaca",
+        members: ["Alegría", "Vanessa", "Begoña"],
+        full: true
+      },
+      {
+        name: "Turno 5",
+        dates: "Del 31 de Mayo al 20 de Junio",
+        color: "#bae6fd",
+        members: ["Toñi", "Cristina", "Marmolejo"],
+        full: true
+      },
+      {
+        name: "Turno 6",
+        dates: "Del 30 de Agosto al 19 de Septiembre",
+        color: "#bbf7d0",
+        members: ["Juan Navarro", "David C.", "Ana Belén"],
+        full: true
+      },
+      {
+        name: "Turno 7",
+        dates: "Del 11 de Octubre al 31 de Octubre",
+        color: "#ddd6fe",
+        members: ["Daniel Tinico", "Inma R.", "Fernando Santiago"],
+        full: true
+      },
+      {
+        name: "Turno 8",
+        dates: "Del 01 de Noviembre al 21 de Noviembre",
+        color: "#fbcfe8",
+        members: ["Kevin Moncada", "Juan Luis", null],
+        full: false
+      }
+    ];
+
+    const canvas = document.getElementById("wheel");
+    const ctx = canvas.getContext("2d");
+    const spinBtn = document.getElementById("spinBtn");
+    const centerSpinBtn = document.getElementById("centerSpinBtn");
+    const surpriseCard = document.getElementById("surpriseCard");
+
+    const numSlices = turnos.length;
+    const arcSize = (2 * Math.PI) / numSlices;
+    let currentRotation = 0;
+    let isSpinning = false;
+
+    function drawWheel() {
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const radius = canvas.width / 2 - 6;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      turnos.forEach((turno, i) => {
+        const startAngle = i * arcSize - Math.PI / 2;
+        const endAngle = startAngle + arcSize;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = turno.color;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(startAngle + arcSize / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "900 22px system-ui, sans-serif";
+        ctx.fillText(turno.name.toUpperCase(), radius - 26, -6);
+        ctx.font = "700 15px system-ui, sans-serif";
+        ctx.fillStyle = "#334155";
+        ctx.fillText(turno.full ? "Completo" : "¡Hueco libre!", radius - 26, 18);
+        ctx.restore();
+      });
+    }
+
+    function openSurprise(turno) {
+      surpriseCard.classList.remove("open");
+
+      setTimeout(() => {
+        document.getElementById("turnoTitle").textContent = `🎁 ${turno.name}`;
+        document.getElementById("turnoDates").textContent = turno.dates;
+
+        const listEl = document.getElementById("membersList");
+        listEl.innerHTML = "";
+
+        turno.members.forEach((person, idx) => {
+          const li = document.createElement("li");
+          if (person) {
+            li.innerHTML = `<span>${idx + 1}. ${person}</span><span>✅</span>`;
+          } else {
+            li.classList.add("free");
+            li.innerHTML = `<span>${idx + 1}. ¡Plaza disponible!</span><span>➕</span>`;
+          }
+          listEl.appendChild(li);
+        });
+
+        const statusEl = document.getElementById("statusNote");
+        statusEl.innerHTML = turno.full
+          ? `<span class="status-pill">Turno completo</span>`
+          : `<span class="status-pill" style="background:#dcfce7;color:#15803d;">¡Aún hay sitio (grupos de 2 o 3)!</span>`;
+
+        surpriseCard.classList.add("open");
+      }, 120);
+    }
+
+    function spinWheel() {
+      if (isSpinning) return;
+      isSpinning = true;
+      spinBtn.disabled = true;
+      centerSpinBtn.disabled = true;
+      surpriseCard.classList.remove("open");
+
+      const winningIndex = Math.floor(Math.random() * numSlices);
+      const sliceDeg = 360 / numSlices;
+      const targetSliceCenter = winningIndex * sliceDeg + sliceDeg / 2;
+      const extraSpins = 5 * 360;
+      const normalizedCurrent = ((currentRotation % 360) + 360) % 360;
+      const delta = ((360 - targetSliceCenter - normalizedCurrent) % 360 + 360) % 360;
+
+      currentRotation += extraSpins + delta;
+      canvas.style.transform = `rotate(${currentRotation}deg)`;
+
+      setTimeout(() => {
+        openSurprise(turnos[winningIndex]);
+        isSpinning = false;
+        spinBtn.disabled = false;
+        centerSpinBtn.disabled = false;
+      }, 4250);
+    }
+
+    drawWheel();
+    spinBtn.addEventListener("click", spinWheel);
+    centerSpinBtn.addEventListener("click", spinWheel);
+  </script>
+</body>
+</html>
